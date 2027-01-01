@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h2><i class="fa-solid fa-eye c-red" aria-hidden="true"></i> Proactive Surveillance &amp; Threat Interdiction</h2>
+    <p>AI-powered multi-sensor fusion for real-time threat detection &amp; response</p>
+  </div>
+  <div class="header-actions">
+    <div class="pill" style="border-color: rgba(239, 68, 68, 0.35);">
+      <span class="dot pulse" style="background: var(--red);"></span>
+      <strong class="c-red">{{ data.kpis.high_priority }} HIGH PRIORITY</strong>
+    </div>
+    <div class="pill mono">
+      <i class="fa-regular fa-clock c-cyan" aria-hidden="true"></i>
+      <span data-live-clock>--:--:--</span>
+    </div>
+  </div>
+</header>
+
+<section class="grid grid-5">
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-red"><i class="fa-solid fa-bullseye" aria-hidden="true"></i></div></div><p class="kpi-value">{{ data.kpis.active_threats }}</p><p class="kpi-label">Active Threats</p></article>
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-blue"><i class="fa-solid fa-users" aria-hidden="true"></i></div></div><p class="kpi-value">{{ data.kpis.response_teams }}</p><p class="kpi-label">Response Teams</p></article>
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-cyan"><i class="fa-solid fa-bolt" aria-hidden="true"></i></div></div><p class="kpi-value">{{ data.kpis.avg_response_time }}</p><p class="kpi-label">Avg Response Time</p></article>
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-green"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i></div></div><p class="kpi-value">{{ data.kpis.detection_rate }}</p><p class="kpi-label">Detection Rate</p></article>
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-purple"><i class="fa-regular fa-circle-check" aria-hidden="true"></i></div></div><p class="kpi-value">{{ data.kpis.false_positives }}</p><p class="kpi-label">False Positives</p></article>
+</section>
+
+<section class="grid grid-main section-gap">
+  <article class="glass-panel">
+    <div class="panel-head">
+      <h3>Pipeline Surveillance Map</h3>
+      <div class="header-actions">
+        <span class="badge bg-red">Threat</span>
+        <span class="badge bg-blue">Drone</span>
+        <span class="badge bg-green">Sensor</span>
+      </div>
+    </div>
+    <div class="pipeline-map" role="img" aria-label="Pipeline map from KM 0 to KM 2450 showing threat, drone, and sensor locations">
+      <svg viewBox="0 0 800 310" style="position: absolute; inset: 0; width: 100%; height: 100%;">
+        <path d="M 45 155 Q 200 95 355 175 T 655 135 L 755 155" fill="none" stroke="#3b82f6" stroke-width="3" opacity="0.65" />
+        <path d="M 45 155 Q 200 95 355 175 T 655 135 L 755 155" fill="none" stroke="#06b6d4" stroke-width="1.2" stroke-dasharray="5 5" opacity="0.85" />
+      </svg>
+
+      <div class="map-marker pulse" style="top: 32%; left: 60%;">
+        <span class="badge bg-red" style="font-size: 0.58rem;">TH-001</span>
+        <div class="marker-ring" style="background: rgba(239,68,68,0.28); margin-top: 3px;"><span class="dot" style="background: var(--red);"></span></div>
+      </div>
+      <div class="map-marker pulse" style="top: 56%; left: 36%;">
+        <span class="badge bg-amber" style="font-size: 0.58rem;">TH-002</span>
+        <div class="marker-ring" style="background: rgba(245,158,11,0.28); margin-top: 3px;"><span class="dot" style="background: var(--amber);"></span></div>
+      </div>
+      <div class="map-marker" style="top: 42%; left: 16%;">
+        <div class="marker-ring" style="background: rgba(59,130,246,0.28);"><span class="dot" style="background: var(--blue);"></span></div>
+      </div>
+
+      <i class="fa-solid fa-plane c-cyan" style="position: absolute; top: 25%; left: 54%; transform: rotate(-25deg);" aria-hidden="true"></i>
+      <i class="fa-solid fa-plane c-cyan" style="position: absolute; top: 61%; left: 41%; transform: rotate(25deg);" aria-hidden="true"></i>
+      {% for x in [20, 35, 50, 65, 80] %}
+        <i class="fa-solid fa-tower-cell c-green" style="position: absolute; left: {{ x }}%; top: {{ 45 + (loop.index0 % 2) * 8 }}%; font-size: 0.72rem;" aria-hidden="true"></i>
+      {% endfor %}
+
+      <div class="pill" style="position: absolute; top: 0.65rem; right: 0.65rem; padding: 0.28rem 0.55rem; font-size: 0.66rem;">
+        <i class="fa-solid fa-satellite c-purple" aria-hidden="true"></i> SAT-2 Coverage
+      </div>
+      <div class="map-km-row mono">
+        <span>KM 0</span><span>KM 600</span><span>KM 1200</span><span>KM 1800</span><span>KM 2450</span>
+      </div>
+    </div>
+  </article>
+
+  <article class="glass-panel">
+    <div class="panel-head"><h3>Active Surveillance Feeds</h3></div>
+    <div class="stack">
+      {% for feed in data.surveillance_feeds %}
+        <div class="list-item {% if feed.threat %}threat-border{% endif %}">
+          <div class="list-item-body">
+            <div class="progress-meta">
+              <span style="color: var(--text-white); font-weight: 500;">
+                <i class="fa-solid {% if feed.type == 'aerial' %}fa-plane c-cyan{% elif feed.type == 'satellite' %}fa-satellite c-purple{% else %}fa-tower-cell c-green{% endif %}" aria-hidden="true"></i>
+                {{ feed.name }}
+              </span>
+              <span class="c-green" style="font-size: 0.68rem;">● LIVE</span>
+            </div>
+            <div class="progress-meta" style="margin-top: 0.35rem; font-size: 0.7rem;">
+              <span class="c-muted">{{ feed.coverage }}</span>
+              {% if feed.battery is not none %}
+                <span class="mono {% if feed.battery < 30 %}c-red{% else %}c-muted{% endif %}">Battery {{ feed.battery }}%</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </article>
+</section>
+
+<section class="grid grid-2 section-gap">
+  <article class="glass-panel">
+    <div class="panel-head">
+      <h3>Active Threats</h3>
+      <i class="fa-solid fa-bell c-red pulse" aria-hidden="true"></i>
+    </div>
+    <div class="stack">
+      {% for threat in data.active_threats %}
+        <div class="list-item" id="threat-card-{{ threat.id }}" style="flex-direction: column; gap: 0.45rem;">
+          <div class="progress-meta" style="width: 100%; align-items: center;">
+            <span style="color: var(--text-white); font-weight: 600;">
+              <span class="dot" style="background: {% if threat.severity == 'high' %}var(--red){% elif threat.severity == 'medium' %}var(--amber){% else %}var(--blue){% endif %}; margin-right: 0.3rem;"></span>
+              {{ threat.id }} — {{ threat.type }}
+            </span>
+            <span class="badge {% if threat.status == 'tracking' %}bg-red{% elif threat.status == 'responding' %}bg-amber{% elif threat.status == 'interdicted' %}bg-green{% else %}bg-blue{% endif %}">
+              {{ threat.status | upper }}
+            </span>
+          </div>
+          <p class="list-item-meta">
+            <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ threat.location }}</span>
+            <span><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ threat.detected }}</span>
+            <span>Source: {{ threat.source }}</span>
+            <span>Confidence: <strong class="mono">{{ threat.confidence }}%</strong></span>
+          </p>
+          <div class="header-actions" style="margin-top: 0.25rem;">
+            <select aria-label="Update status for {{ threat.id }}"
+                    onchange="updateThreatStatus('{{ threat.id }}', this.value)"
+                    style="width: auto; padding: 0.3rem 0.55rem; font-size: 0.72rem;">
+              {% for st in ['monitoring', 'tracking', 'responding', 'interdicted'] %}
+                <option value="{{ st }}" {% if threat.status == st %}selected{% endif %}>{{ st | title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <div class="stack">
+    <article class="glass-panel">
+      <div class="panel-head"><h3>24h Threat Detection Timeline</h3></div>
+      <div id="chart-threat-timeline" class="chart-box" style="min-height: 150px;"></div>
+    </article>
+
+    <article class="glass-panel">
+      <div class="panel-head"><h3>Response Activity Log</h3></div>
+      <div class="stack" style="gap: 0.55rem;">
+        {% for entry in data.response_log %}
+          <div class="list-item" style="padding: 0.55rem 0.75rem;">
+            <span class="dot" style="background: var(--blue); margin-top: 0.35rem;"></span>
+            <div class="list-item-body">
+              <p class="list-item-title" style="font-size: 0.78rem;">{{ entry.action }}</p>
+              <p class="list-item-meta mono"><span>{{ entry.time }}</span></p>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </article>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const survData = {{ data | tojson }};
+  async function updateThreatStatus(threatId, status) {
+    try {
+      await apiJson(`/api/surveillance/threats/${encodeURIComponent(threatId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      showToast(`Updated ${threatId} to ${status.toUpperCase()}`);
+      setTimeout(() => location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    renderLineChart(
+      "chart-threat-timeline",
+      survData.threat_timeline.map((d) => d.time),
+      [{ name: "Threats", color: "#ef4444", values: survData.threat_timeline.map((d) => d.threats), area: true }],
+      { height: 165, minY: 0, maxY: 5 }
+    );
+  });
+</script>
+{% endblock %}

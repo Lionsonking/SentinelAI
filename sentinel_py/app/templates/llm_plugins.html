@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h2><i class="fa-solid fa-microchip c-purple" aria-hidden="true"></i> LLM Plugin Management</h2>
+    <p>Configure AI models to process and analyze pipeline surveillance data</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn btn-purple" onclick="openAddPlugin()">
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> Add Plugin
+    </button>
+  </div>
+</header>
+
+<section class="grid grid-4">
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-green"><i class="fa-solid fa-bolt" aria-hidden="true"></i></div></div><p class="kpi-value">{{ data.stats.active }}</p><p class="kpi-label">Active Plugins</p></article>
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-blue"><i class="fa-solid fa-wave-square" aria-hidden="true"></i></div></div><p class="kpi-value">{{ "{:,}".format(data.stats.total_processed) }}</p><p class="kpi-label">Total Processed</p></article>
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-cyan"><i class="fa-regular fa-circle-check" aria-hidden="true"></i></div></div><p class="kpi-value">{{ data.stats.connected }}</p><p class="kpi-label">Connected</p></article>
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-purple"><i class="fa-solid fa-server" aria-hidden="true"></i></div></div><p class="kpi-value">{{ data.stats.providers }}</p><p class="kpi-label">Providers</p></article>
+</section>
+
+<section class="grid grid-3 section-gap">
+  {% for plugin in data.plugins %}
+    <article class="glass-panel" style="{% if not plugin.enabled %}opacity: 0.72;{% endif %}">
+      <div class="panel-head" style="align-items: flex-start;">
+        <div>
+          <h3><i class="fa-solid fa-microchip c-purple" aria-hidden="true"></i> {{ plugin.name }}</h3>
+          <p>{{ plugin.provider }} • {{ plugin.model }}</p>
+        </div>
+        <button type="button"
+                class="switch {% if plugin.enabled %}on{% endif %}"
+                aria-label="Toggle {{ plugin.name }}"
+                aria-pressed="{{ 'true' if plugin.enabled else 'false' }}"
+                onclick="togglePlugin('{{ plugin.id }}')"></button>
+      </div>
+      <p class="c-muted" style="margin: 0 0 0.75rem; font-size: 0.78rem;">{{ plugin.description }}</p>
+      <div class="chip-grid" style="margin-bottom: 0.75rem;">
+        {% for cap in plugin.capabilities %}
+          <span class="badge bg-gray">{{ cap }}</span>
+        {% endfor %}
+      </div>
+      <div class="list-item" style="margin-bottom: 0.75rem; padding: 0.55rem 0.7rem;">
+        <div class="list-item-body">
+          <div class="progress-meta" style="font-size: 0.68rem;">
+            <span class="c-muted"><i class="fa-solid fa-key" aria-hidden="true"></i> API Key</span>
+            <span class="mono">{{ plugin.api_key_masked }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="grid grid-2" style="gap: 0.5rem; margin-bottom: 0.75rem;">
+        <div class="list-item" style="padding: 0.5rem 0.65rem;"><div class="list-item-body"><p class="c-muted" style="margin:0;font-size:0.65rem;">Processed</p><strong class="mono" style="font-size:0.82rem;">{{ plugin.processing_count }}</strong></div></div>
+        <div class="list-item" style="padding: 0.5rem 0.65rem;"><div class="list-item-body"><p class="c-muted" style="margin:0;font-size:0.65rem;">Last Used</p><strong style="font-size:0.78rem;">{{ plugin.last_used }}</strong></div></div>
+      </div>
+      <div class="progress-meta" style="align-items: center; padding-top: 0.7rem; border-top: 1px solid var(--navy-600);">
+        <span class="badge {% if plugin.status == 'connected' %}bg-green{% elif plugin.status == 'error' %}bg-red{% else %}bg-gray{% endif %}">{{ plugin.status | title }}</span>
+        <div class="header-actions">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="testPlugin('{{ plugin.id }}')">Test</button>
+          <button type="button" class="btn btn-ghost btn-sm" aria-label="Configure {{ plugin.name }}" onclick='openConfigPlugin({{ plugin | tojson }})'><i class="fa-solid fa-gear" aria-hidden="true"></i></button>
+          <button type="button" class="btn btn-red btn-sm" aria-label="Delete {{ plugin.name }}" onclick="deletePlugin('{{ plugin.id }}')"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    </article>
+  {% endfor %}
+</section>
+
+<section class="glass-panel section-gap">
+  <div class="panel-head"><h3><i class="fa-solid fa-bolt c-amber" aria-hidden="true"></i> Data Processing Pipeline</h3></div>
+  <div class="pipeline-flow">
+    {% set steps = [
+      ("Data Ingestion", "CSV / Manual Entry", True),
+      ("Validation", "Pydantic + 2σ Check", True),
+      ("LLM Processing", data.stats.active ~ " active models", True),
+      ("Analysis", "Pattern Detection", True),
+      ("Dashboard", "Visual Output", True),
+      ("Alerts", "Auto-Dispatch", data.stats.active > 0)
+    ] %}
+    {% for label, desc, active in steps %}
+      <div class="pipeline-step {% if not active %}inactive{% endif %}">
+        <strong style="font-size: 0.8rem; color: var(--text-white);">{{ label }}</strong>
+        <p class="c-muted" style="margin: 0.2rem 0 0; font-size: 0.68rem;">{{ desc }}</p>
+      </div>
+      {% if not loop.last %}<i class="fa-solid fa-arrow-right pipeline-arrow" aria-hidden="true"></i>{% endif %}
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Native Add Plugin Dialog -->
+<dialog id="add-plugin-dialog" closedby="any" aria-labelledby="add-plugin-title">
+  <div class="dialog-head">
+    <h1 id="add-plugin-title">Add LLM Plugin</h1>
+    <button type="button" class="btn btn-ghost btn-sm" aria-label="Close dialog" onclick="this.closest('dialog').close()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+  </div>
+  <form id="add-plugin-form" class="stack" onsubmit="createPlugin(event)">
+    <div class="field"><label for="p-name">Plugin Name</label><input id="p-name" name="name" required autofocus placeholder="e.g., GPT-4 Pipeline Analyst" /></div>
+    <div class="grid grid-2">
+      <div class="field"><label for="p-provider">Provider</label><select id="p-provider" name="provider" onchange="syncModels()"></select></div>
+      <div class="field"><label for="p-model">Model</label><select id="p-model" name="model"></select></div>
+    </div>
+    <div class="field"><label for="p-endpoint">Endpoint URL (optional)</label><input id="p-endpoint" name="endpoint" type="url" placeholder="https://api.example.com/v1" /></div>
+    <div class="field"><label for="p-key">API Key (stored masked in UI)</label><input id="p-key" name="api_key" type="password" placeholder="Optional — configure later or via env" /></div>
+    <div class="field"><label for="p-desc">Description</label><textarea id="p-desc" name="description" rows="2" placeholder="Describe what this plugin will analyze..."></textarea></div>
+    <div class="field"><label>Capabilities</label><div id="p-caps" class="chip-grid"></div></div>
+    <div class="dialog-actions">
+      <button type="submit" class="btn btn-purple" style="flex: 1;">Save Plugin</button>
+      <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Native Configure Plugin Dialog -->
+<dialog id="config-plugin-dialog" closedby="any" aria-labelledby="cfg-plugin-title">
+  <div class="dialog-head">
+    <h1 id="cfg-plugin-title">Configure Plugin</h1>
+    <button type="button" class="btn btn-ghost btn-sm" aria-label="Close dialog" onclick="this.closest('dialog').close()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+  </div>
+  <form id="config-plugin-form" class="stack" onsubmit="savePluginConfig(event)">
+    <input type="hidden" id="cfg-id" />
+    <div class="callout callout-blue" id="cfg-summary"></div>
+    <div class="field"><label for="cfg-endpoint">API Endpoint</label><input id="cfg-endpoint" type="url" /></div>
+    <div class="field"><label for="cfg-key">Replace API Key (leave blank to keep existing)</label><input id="cfg-key" type="password" placeholder="••••••••" /></div>
+    <div class="grid grid-2">
+      <div class="field"><label for="cfg-temp">Temperature (0–1)</label><input id="cfg-temp" type="number" min="0" max="1" step="0.1" /></div>
+      <div class="field"><label for="cfg-tokens">Max Tokens</label><input id="cfg-tokens" type="number" min="128" max="128000" /></div>
+    </div>
+    <div class="dialog-actions">
+      <button type="submit" class="btn btn-blue" style="flex: 1;">Save Changes</button>
+      <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Cancel</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const PROVIDERS = {{ data.available_providers | tojson }};
+  const ALL_CAPS = {{ data.all_capabilities | tojson }};
+  let selectedCaps = new Set();
+
+  function syncModels() {
+    const prov = document.getElementById("p-provider").value;
+    const match = PROVIDERS.find((p) => p.name === prov) || PROVIDERS[0];
+    const sel = document.getElementById("p-model");
+    sel.innerHTML = "";
+    match.models.forEach((m) => {
+      const o = document.createElement("option");
+      o.value = m;
+      o.textContent = m;
+      sel.appendChild(o);
+    });
+  }
+
+  function openAddPlugin() {
+    selectedCaps = new Set();
+    document.querySelectorAll("#p-caps .chip").forEach((c) => c.classList.remove("selected"));
+    document.getElementById("add-plugin-dialog").showModal();
+  }
+
+  function openConfigPlugin(plugin) {
+    document.getElementById("cfg-id").value = plugin.id;
+    document.getElementById("cfg-summary").textContent = `${plugin.name} — ${plugin.provider} / ${plugin.model}`;
+    document.getElementById("cfg-endpoint").value = plugin.endpoint || "";
+    document.getElementById("cfg-key").value = "";
+    document.getElementById("cfg-temp").value = plugin.temperature ?? 0.3;
+    document.getElementById("cfg-tokens").value = plugin.max_tokens ?? 4096;
+    document.getElementById("config-plugin-dialog").showModal();
+  }
+
+  async function createPlugin(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      await apiJson("/api/llm-plugins", {
+        method: "POST",
+        body: JSON.stringify({
+          name: fd.get("name"),
+          provider: fd.get("provider"),
+          model: fd.get("model"),
+          endpoint: fd.get("endpoint") || null,
+          api_key: fd.get("api_key") || "",
+          description: fd.get("description") || "",
+          capabilities: Array.from(selectedCaps),
+        }),
+      });
+      location.reload();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function savePluginConfig(e) {
+    e.preventDefault();
+    const id = document.getElementById("cfg-id").value;
+    try {
+      await apiJson(`/api/llm-plugins/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          endpoint: document.getElementById("cfg-endpoint").value || null,
+          api_key: document.getElementById("cfg-key").value || null,
+          temperature: Number(document.getElementById("cfg-temp").value),
+          max_tokens: Number(document.getElementById("cfg-tokens").value),
+        }),
+      });
+      location.reload();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function togglePlugin(id) {
+    try {
+      await apiJson(`/api/llm-plugins/${encodeURIComponent(id)}/toggle`, { method: "POST" });
+      location.reload();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function deletePlugin(id) {
+    try {
+      await apiJson(`/api/llm-plugins/${encodeURIComponent(id)}`, { method: "DELETE" });
+      location.reload();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function testPlugin(id) {
+    try {
+      const res = await apiJson(`/api/llm-plugins/${encodeURIComponent(id)}/test`, { method: "POST" });
+      showToast(res.message, !res.success);
+      setTimeout(() => location.reload(), 900);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const provSel = document.getElementById("p-provider");
+    PROVIDERS.forEach((p) => {
+      const o = document.createElement("option");
+      o.value = p.name;
+      o.textContent = p.name;
+      provSel.appendChild(o);
+    });
+    syncModels();
+
+    const caps = document.getElementById("p-caps");
+    ALL_CAPS.forEach((cap) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip";
+      btn.textContent = cap;
+      btn.addEventListener("click", () => {
+        if (selectedCaps.has(cap)) {
+          selectedCaps.delete(cap);
+          btn.classList.remove("selected");
+        } else {
+          selectedCaps.add(cap);
+          btn.classList.add("selected");
+        }
+      });
+      caps.appendChild(btn);
+    });
+  });
+</script>
+{% endblock %}

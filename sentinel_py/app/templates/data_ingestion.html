@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h2><i class="fa-solid fa-database c-cyan" aria-hidden="true"></i> Data Ingestion</h2>
+    <p>Upload CSV files or enter data manually for AI-powered analysis &amp; SQLite persistence</p>
+  </div>
+  <div class="header-actions">
+    <div class="pill"><i class="fa-solid fa-microchip c-purple" aria-hidden="true"></i> {{ active_plugins_count }} LLM Plugins Active</div>
+  </div>
+</header>
+
+<section class="header-actions" style="margin-bottom: 1.25rem;">
+  <div class="btn-group" role="group" aria-label="Ingestion Mode">
+    <button type="button" id="mode-batch" class="active" onclick="setMode('batch')">
+      <i class="fa-solid fa-upload" aria-hidden="true"></i> Batch Upload (CSV)
+    </button>
+    <button type="button" id="mode-single" onclick="setMode('single')">
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> Single Entry
+    </button>
+  </div>
+  <div class="btn-group" role="group" aria-label="Data Type">
+    <button type="button" id="type-sensor" class="active" onclick="setDataType('sensor')">Sensor Data</button>
+    <button type="button" id="type-threat" onclick="setDataType('threat')">Threat Reports</button>
+    <button type="button" id="type-maintenance" onclick="setDataType('maintenance')">Maintenance</button>
+  </div>
+</section>
+
+<!-- Batch CSV Mode -->
+<section id="panel-batch" class="stack">
+  <article class="glass-panel">
+    <div class="panel-head"><h3><i class="fa-regular fa-file-lines c-blue" aria-hidden="true"></i> Upload CSV File</h3></div>
+    <div id="csv-dropzone" class="dropzone" role="button" tabindex="0" aria-label="Drop CSV file or click to browse">
+      <i class="fa-solid fa-cloud-arrow-up c-blue" style="font-size: 2rem;" aria-hidden="true"></i>
+      <p style="margin: 0.65rem 0 0.25rem; color: var(--text-white); font-weight: 500;">Drop your CSV file here or <span class="c-blue">browse</span></p>
+      <p class="c-muted" style="margin: 0; font-size: 0.76rem;">Supports CSV files up to 10MB</p>
+      <input id="csv-file-input" type="file" accept=".csv" hidden />
+    </div>
+    <div id="csv-error" class="callout callout-red" style="display: none; margin-top: 0.75rem;"></div>
+  </article>
+
+  <article id="csv-preview-panel" class="glass-panel" style="display: none;">
+    <div class="panel-head">
+      <h3>
+        <i class="fa-solid fa-table c-blue" aria-hidden="true"></i>
+        Data Preview
+        <span id="csv-row-badge" class="badge bg-blue">0 rows</span>
+      </h3>
+      <input id="csv-search" type="search" placeholder="Search data..." aria-label="Search uploaded CSV rows" style="max-width: 240px;" oninput="renderPreviewTable()" />
+    </div>
+
+    <div tabindex="0" role="region" aria-label="CSV Preview Table" class="table-wrapper">
+      <table class="data-table">
+        <thead id="csv-thead"></thead>
+        <tbody id="csv-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="progress-meta" style="margin-top: 0.9rem; align-items: center;">
+      <span id="csv-page-info" class="c-muted" style="font-size: 0.76rem;"></span>
+      <div class="header-actions">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="changePage(-1)"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Prev</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="changePage(1)">Next <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+      </div>
+    </div>
+
+    <div class="grid grid-4" style="margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--navy-600);">
+      <div class="list-item"><div class="list-item-body"><p class="c-muted" style="margin:0;font-size:0.68rem;">Total Rows</p><strong id="stat-rows">0</strong></div></div>
+      <div class="list-item"><div class="list-item-body"><p class="c-muted" style="margin:0;font-size:0.68rem;">Columns</p><strong id="stat-cols">0</strong></div></div>
+      <div class="list-item"><div class="list-item-body"><p class="c-muted" style="margin:0;font-size:0.68rem;">Quality Score</p><strong id="stat-quality" class="c-green">0%</strong></div></div>
+      <div class="list-item"><div class="list-item-body"><p class="c-muted" style="margin:0;font-size:0.68rem;">2σ Anomalies</p><strong id="stat-anomalies" class="c-amber">0</strong></div></div>
+    </div>
+
+    <div class="header-actions" style="margin-top: 1rem;">
+      <button type="button" class="btn btn-blue" onclick="submitBatch()"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Submit to Database</button>
+      <button type="button" class="btn btn-purple" onclick="analyzeBatch()"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Process with LLM</button>
+    </div>
+  </article>
+
+  <article id="llm-report-panel" class="glass-panel" style="display: none; border-color: rgba(139, 92, 246, 0.35);">
+    <div class="panel-head">
+      <h3><i class="fa-solid fa-microchip c-purple" aria-hidden="true"></i> Analysis Results <span id="report-engine" class="badge bg-purple">Python Analyzer</span></h3>
+    </div>
+    <pre id="llm-report-text" class="report-pre"></pre>
+  </article>
+</section>
+
+<!-- Single Entry Mode -->
+<section id="panel-single" class="glass-panel" style="display: none;">
+  <div class="panel-head"><h3><i class="fa-solid fa-plus c-green" aria-hidden="true"></i> Manual Data Entry — <span id="single-type-label">Sensor Reading</span></h3></div>
+  <form id="single-entry-form" onsubmit="submitSingleEntry(event)">
+    <div id="single-fields" class="grid grid-4"></div>
+    <div class="header-actions" style="margin-top: 1.2rem; padding-top: 0.9rem; border-top: 1px solid var(--navy-600);">
+      <button type="submit" class="btn btn-green"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Submit Entry</button>
+    </div>
+  </form>
+</section>
+
+<!-- CSV Templates -->
+<section class="glass-panel section-gap">
+  <div class="panel-head"><h3><i class="fa-solid fa-table-list c-amber" aria-hidden="true"></i> CSV Templates</h3></div>
+  <div class="grid grid-3">
+    <a href="/api/ingestion/template/sensor" class="list-item" style="align-items: center;">
+      <i class="fa-regular fa-file-lines c-cyan" style="font-size: 1.3rem;" aria-hidden="true"></i>
+      <div class="list-item-body"><p class="list-item-title">Sensor Readings Template</p><p class="list-item-meta">Click to download CSV</p></div>
+    </a>
+    <a href="/api/ingestion/template/threat" class="list-item" style="align-items: center;">
+      <i class="fa-regular fa-file-lines c-red" style="font-size: 1.3rem;" aria-hidden="true"></i>
+      <div class="list-item-body"><p class="list-item-title">Threat Report Template</p><p class="list-item-meta">Click to download CSV</p></div>
+    </a>
+    <a href="/api/ingestion/template/maintenance" class="list-item" style="align-items: center;">
+      <i class="fa-regular fa-file-lines c-amber" style="font-size: 1.3rem;" aria-hidden="true"></i>
+      <div class="list-item-body"><p class="list-item-title">Maintenance Log Template</p><p class="list-item-meta">Click to download CSV</p></div>
+    </a>
+  </div>
+</section>
+
+<!-- Recent Activity -->
+<section class="glass-panel section-gap">
+  <div class="panel-head"><h3>Recent Ingested Records</h3><span class="badge bg-blue">{{ recent.records | length }} shown</span></div>
+  {% if recent.records %}
+    <div tabindex="0" role="region" aria-label="Recently Ingested Records" class="table-wrapper">
+      <table class="data-table">
+        <thead><tr><th scope="col">ID</th><th scope="col">Type</th><th scope="col">Source</th><th scope="col">Created</th></tr></thead>
+        <tbody>
+          {% for rec in recent.records %}
+            <tr><td class="mono">#{{ rec.id }}</td><td><span class="badge bg-cyan">{{ rec.data_type }}</span></td><td class="c-muted">{{ rec.source_file }}</td><td class="mono c-muted">{{ rec.created_at[:19] }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="c-muted" style="margin: 0; font-size: 0.8rem;">No records ingested yet. Upload a CSV or submit a manual entry above.</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const SCHEMAS = {{ schemas | tojson }};
+  let currentType = "sensor";
+  let parsedState = { filename: "upload.csv", headers: [], rows: [], quality_score: 0, anomaly_count: 0 };
+  let currentPage = 1;
+  const ROWS_PER_PAGE = 10;
+
+  function setMode(mode) {
+    document.getElementById("mode-batch").classList.toggle("active", mode === "batch");
+    document.getElementById("mode-single").classList.toggle("active", mode === "single");
+    document.getElementById("panel-batch").style.display = mode === "batch" ? "" : "none";
+    document.getElementById("panel-single").style.display = mode === "single" ? "" : "none";
+  }
+
+  function setDataType(type) {
+    currentType = type;
+    ["sensor", "threat", "maintenance"].forEach((t) => {
+      document.getElementById(`type-${t}`).classList.toggle("active", t === type);
+    });
+    const labels = { sensor: "Sensor Reading", threat: "Threat Report", maintenance: "Maintenance Record" };
+    document.getElementById("single-type-label").textContent = labels[type];
+    renderSingleForm();
+  }
+
+  function renderSingleForm() {
+    const container = document.getElementById("single-fields");
+    container.innerHTML = "";
+    (SCHEMAS[currentType] || []).forEach((f) => {
+      const wrap = document.createElement("div");
+      wrap.className = "field";
+      const lbl = document.createElement("label");
+      lbl.htmlFor = `field-${f.key}`;
+      lbl.textContent = f.label;
+      wrap.appendChild(lbl);
+
+      let input;
+      if (f.type === "select") {
+        input = document.createElement("select");
+        const emptyOpt = document.createElement("option");
+        emptyOpt.value = "";
+        emptyOpt.textContent = "Select...";
+        input.appendChild(emptyOpt);
+        (f.options || []).forEach((opt) => {
+          const o = document.createElement("option");
+          o.value = opt;
+          o.textContent = opt;
+          input.appendChild(o);
+        });
+      } else {
+        input = document.createElement("input");
+        input.type = f.type;
+        if (f.type === "number") input.step = "any";
+        input.placeholder = f.placeholder || "";
+      }
+      input.id = `field-${f.key}`;
+      input.name = f.key;
+      if (f.required) input.required = true;
+      wrap.appendChild(input);
+      container.appendChild(wrap);
+    });
+  }
+
+  async function handleCsvFile(file) {
+    const errBox = document.getElementById("csv-error");
+    errBox.style.display = "none";
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      parsedState = await apiJson("/api/ingestion/parse-csv", { method: "POST", body: fd });
+      currentPage = 1;
+      document.getElementById("csv-preview-panel").style.display = "";
+      document.getElementById("llm-report-panel").style.display = "none";
+      document.getElementById("stat-rows").textContent = parsedState.total_rows;
+      document.getElementById("stat-cols").textContent = parsedState.headers.length;
+      document.getElementById("stat-quality").textContent = `${parsedState.quality_score}%`;
+      document.getElementById("stat-anomalies").textContent = parsedState.anomaly_count;
+      renderPreviewTable();
+      showToast(`Parsed ${parsedState.total_rows} rows from ${parsedState.filename}`);
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.style.display = "flex";
+    }
+  }
+
+  function filteredRows() {
+    const term = (document.getElementById("csv-search").value || "").toLowerCase().trim();
+    if (!term) return parsedState.rows;
+    return parsedState.rows.filter((r) => Object.values(r).some((v) => String(v).toLowerCase().includes(term)));
+  }
+
+  function renderPreviewTable() {
+    const rows = filteredRows();
+    const totalPages = Math.max(1, Math.ceil(rows.length / ROWS_PER_PAGE));
+    currentPage = Math.min(currentPage, totalPages);
+    const start = (currentPage - 1) * ROWS_PER_PAGE;
+    const slice = rows.slice(start, start + ROWS_PER_PAGE);
+
+    document.getElementById("csv-row-badge").textContent = `${rows.length} rows`;
+    document.getElementById("csv-page-info").textContent = rows.length
+      ? `Showing ${start + 1}-${Math.min(start + ROWS_PER_PAGE, rows.length)} of ${rows.length} (Page ${currentPage}/${totalPages})`
+      : "No matching rows";
+
+    const thead = document.getElementById("csv-thead");
+    thead.innerHTML = "";
+    const hr = document.createElement("tr");
+    const numTh = document.createElement("th");
+    numTh.scope = "col";
+    numTh.textContent = "#";
+    hr.appendChild(numTh);
+    parsedState.headers.forEach((h) => {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = h;
+      hr.appendChild(th);
+    });
+    thead.appendChild(hr);
+
+    const tbody = document.getElementById("csv-tbody");
+    tbody.innerHTML = "";
+    slice.forEach((row, idx) => {
+      const tr = document.createElement("tr");
+      const numTd = document.createElement("td");
+      numTd.className = "mono c-muted";
+      numTd.textContent = String(start + idx + 1);
+      tr.appendChild(numTd);
+      parsedState.headers.forEach((h) => {
+        const td = document.createElement("td");
+        td.textContent = String(row[h] ?? "");
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  function changePage(delta) {
+    const rows = filteredRows();
+    const totalPages = Math.max(1, Math.ceil(rows.length / ROWS_PER_PAGE));
+    currentPage = Math.max(1, Math.min(totalPages, currentPage + delta));
+    renderPreviewTable();
+  }
+
+  async function submitBatch() {
+    if (!parsedState.rows.length) return;
+    try {
+      const res = await apiJson("/api/ingestion/submit-batch", {
+        method: "POST",
+        body: JSON.stringify({ data_type: currentType, filename: parsedState.filename, rows: parsedState.rows }),
+      });
+      showToast(`Saved ${res.inserted} records to SQLite`);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function analyzeBatch() {
+    if (!parsedState.rows.length) return;
+    try {
+      const res = await apiJson("/api/ingestion/analyze", {
+        method: "POST",
+        body: JSON.stringify({ data_type: currentType, rows: parsedState.rows }),
+      });
+      document.getElementById("llm-report-panel").style.display = "";
+      document.getElementById("report-engine").textContent = res.plugin_name;
+      document.getElementById("llm-report-text").textContent = res.report_markdown;
+      showToast(`Analysis complete (${res.quality_score}% quality)`);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function submitSingleEntry(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const payload = {};
+    (SCHEMAS[currentType] || []).forEach((f) => {
+      const val = fd.get(f.key);
+      if (val !== null && val !== "") {
+        payload[f.key] = f.type === "number" ? Number(val) : String(val);
+      }
+    });
+    try {
+      await apiJson("/api/ingestion/submit-entry", {
+        method: "POST",
+        body: JSON.stringify({ data_type: currentType, payload }),
+      });
+      e.target.reset();
+      showToast("Manual entry validated and saved");
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    renderSingleForm();
+    const dz = document.getElementById("csv-dropzone");
+    const fi = document.getElementById("csv-file-input");
+    dz.addEventListener("click", () => fi.click());
+    dz.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fi.click(); } });
+    fi.addEventListener("change", (e) => { if (e.target.files[0]) handleCsvFile(e.target.files[0]); });
+    ["dragenter", "dragover"].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add("drag"); }));
+    ["dragleave", "drop"].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove("drag"); }));
+    dz.addEventListener("drop", (e) => { if (e.dataTransfer.files[0]) handleCsvFile(e.dataTransfer.files[0]); });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h2><i class="fa-solid fa-shield-halved c-green" aria-hidden="true"></i> Predictive Integrity &amp; Maintenance</h2>
+    <p>ML-powered failure prediction &amp; proactive maintenance scheduling</p>
+  </div>
+  <div class="header-actions">
+    <div class="pill"><i class="fa-solid fa-microchip c-purple" aria-hidden="true"></i> {{ data.model_meta.version }}</div>
+    <div class="pill"><i class="fa-solid fa-wave-square c-green" aria-hidden="true"></i> Active</div>
+  </div>
+</header>
+
+<section class="grid grid-4">
+  <article class="glass-panel">
+    <div class="kpi-top"><div class="icon-box bg-green"><i class="fa-regular fa-circle-check" aria-hidden="true"></i></div></div>
+    <p class="kpi-value">{{ data.kpis.failures_prevented }}</p>
+    <p class="kpi-label">Failures Prevented</p>
+    <p class="kpi-sub">This quarter</p>
+  </article>
+  <article class="glass-panel">
+    <div class="kpi-top"><div class="icon-box bg-blue"><i class="fa-regular fa-clock" aria-hidden="true"></i></div></div>
+    <p class="kpi-value">{{ data.kpis.avg_lead_time }}</p>
+    <p class="kpi-label">Avg. Lead Time</p>
+    <p class="kpi-sub">Before failure</p>
+  </article>
+  <article class="glass-panel">
+    <div class="kpi-top"><div class="icon-box bg-cyan"><i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i></div></div>
+    <p class="kpi-value">{{ data.kpis.cost_savings }}</p>
+    <p class="kpi-label">Cost Savings</p>
+    <p class="kpi-sub">vs reactive maintenance</p>
+  </article>
+  <article class="glass-panel">
+    <div class="kpi-top"><div class="icon-box bg-amber"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div></div>
+    <p class="kpi-value">{{ data.kpis.active_predictions }}</p>
+    <p class="kpi-label">Active Predictions</p>
+    <p class="kpi-sub">{{ data.kpis.critical_count }} critical, {{ data.kpis.warning_count }} warning</p>
+  </article>
+</section>
+
+<section class="grid grid-main section-gap">
+  <article class="glass-panel">
+    <div class="panel-head">
+      <div>
+        <h3>Degradation Trend Analysis</h3>
+        <p>Vibration &amp; corrosion rate monitoring</p>
+      </div>
+      <div class="header-actions">
+        <span class="badge bg-red">Vibration (mm/s)</span>
+        <span class="badge bg-amber">Corrosion (scaled ×10)</span>
+      </div>
+    </div>
+    <div id="chart-degradation" class="chart-box"></div>
+    <div class="callout callout-red" style="margin-top: 0.9rem;">
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      <span><strong>Anomaly Detected:</strong> Vibration levels at Valve Station 12 exceeding threshold by 40%. Model predicts valve failure within 3–5 days.</span>
+    </div>
+  </article>
+
+  <article class="glass-panel">
+    <div class="panel-head"><h3>ML Model Performance</h3></div>
+    <div class="stack">
+      {% for metric in data.ml_model_performance %}
+        <div class="progress-row">
+          <div class="progress-meta">
+            <span>{{ metric.name }}</span>
+            <span class="mono">{{ metric.value }}%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width: {{ metric.value }}%; background: {{ metric.color }};"></div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="stack" style="gap: 0.45rem; margin-top: 1.25rem; padding-top: 0.9rem; border-top: 1px solid var(--navy-600); font-size: 0.78rem;">
+      <div class="progress-meta"><span class="c-muted">Training Data Points</span><span class="mono">{{ data.model_meta.training_points }}</span></div>
+      <div class="progress-meta"><span class="c-muted">Last Retrained</span><span class="mono">{{ data.model_meta.last_retrained }}</span></div>
+      <div class="progress-meta"><span class="c-muted">False Positive Rate</span><span class="mono c-green">{{ data.model_meta.false_positive_rate }}</span></div>
+    </div>
+  </article>
+</section>
+
+<section class="glass-panel section-gap">
+  <div class="panel-head">
+    <h3>Active Failure Predictions</h3>
+    <div class="header-actions">
+      <span class="badge bg-red">{{ data.kpis.critical_count }} Critical</span>
+      <span class="badge bg-amber">{{ data.kpis.warning_count }} Warning</span>
+      <span class="badge bg-blue">{{ data.kpis.monitoring_count }} Monitoring</span>
+    </div>
+  </div>
+  <div tabindex="0" role="region" aria-label="Active Failure Predictions Table" class="table-wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">ID</th>
+          <th scope="col">Component</th>
+          <th scope="col">Failure Mode</th>
+          <th scope="col">Probability</th>
+          <th scope="col">Timeframe</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pred in data.failure_predictions %}
+          <tr>
+            <td class="mono">{{ pred.id }}</td>
+            <td style="color: var(--text-white); font-weight: 500;">{{ pred.component }}</td>
+            <td class="c-muted">{{ pred.type }}</td>
+            <td>
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <div class="progress-track" style="width: 72px;">
+                  <div class="progress-fill" style="width: {{ pred.probability }}%; background: {% if pred.probability > 75 %}var(--red){% elif pred.probability > 50 %}var(--amber){% else %}var(--blue){% endif %};"></div>
+                </div>
+                <span class="mono">{{ pred.probability }}%</span>
+              </div>
+            </td>
+            <td class="c-muted">{{ pred.timeframe }}</td>
+            <td>
+              <span class="badge {% if pred.status == 'critical' %}bg-red{% elif pred.status == 'warning' %}bg-amber{% else %}bg-blue{% endif %}">{{ pred.status | upper }}</span>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="glass-panel section-gap">
+  <div class="panel-head">
+    <h3>Recommended Maintenance Schedule</h3>
+    <a href="/api/predictive/maintenance/export" class="btn btn-ghost btn-sm">
+      <i class="fa-solid fa-download" aria-hidden="true"></i> Export CSV
+    </a>
+  </div>
+  <div class="stack">
+    {% for task in data.maintenance_schedule %}
+      <div class="list-item" style="align-items: center;">
+        <input type="checkbox"
+               aria-label="Mark {{ task.task }} completed"
+               {% if task.completed %}checked{% endif %}
+               onchange="toggleTask({{ task.id }}, this.checked)"
+               style="width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--green);" />
+        <div class="list-item-body">
+          <p class="list-item-title" style="{% if task.completed %}text-decoration: line-through; opacity: 0.6;{% endif %}">{{ task.task }}</p>
+          <p class="list-item-meta"><span>{{ task.assigned }}</span></p>
+        </div>
+        <div style="text-align: right;">
+          <div class="mono {% if task.priority == 'critical' %}c-red{% elif task.priority == 'high' %}c-amber{% else %}c-muted{% endif %}" style="font-size: 0.78rem;">{{ task.due }}</div>
+          <div class="c-muted" style="font-size: 0.64rem; text-transform: uppercase;">{{ task.priority }}</div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const predData = {{ data | tojson }};
+  async function toggleTask(id, completed) {
+    try {
+      await apiJson(`/api/predictive/maintenance/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ completed }),
+      });
+      showToast(completed ? "Task marked completed" : "Task reopened");
+      setTimeout(() => location.reload(), 450);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    renderLineChart(
+      "chart-degradation",
+      predData.sensor_readings.map((r) => r.time),
+      [
+        { name: "Vibration", color: "#ef4444", values: predData.sensor_readings.map((r) => r.vibration), area: true },
+        { name: "Corrosion (×10)", color: "#f59e0b", values: predData.sensor_readings.map((r) => +(r.corrosion * 10).toFixed(2)), area: true },
+      ],
+      { minY: 0, maxY: 5 }
+    );
+  });
+</script>
+{% endblock %}

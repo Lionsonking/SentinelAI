@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h2><i class="fa-solid fa-chart-column c-purple" aria-hidden="true"></i> Strategic &amp; Operational Intelligence</h2>
+    <p>Unified analytics for tactical command &amp; executive decision-making</p>
+  </div>
+  <div class="header-actions">
+    <div class="btn-group" role="group" aria-label="View Mode">
+      <button type="button" id="btn-exec" class="active" onclick="setViewMode('executive')">Executive View</button>
+      <button type="button" id="btn-tact" onclick="setViewMode('tactical')">Tactical View</button>
+    </div>
+    <a href="/api/intelligence/export" class="btn btn-ghost">
+      <i class="fa-solid fa-download" aria-hidden="true"></i> Export Report
+    </a>
+  </div>
+</header>
+
+<section class="grid grid-6">
+  {% for kpi in data.executive_kpis %}
+    <article class="glass-panel">
+      <div class="kpi-top">
+        <span class="c-muted" style="font-size: 0.72rem;"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i></span>
+        <span class="badge {% if kpi.trend == 'up' %}bg-green{% else %}bg-red{% endif %}">{{ kpi.change }}</span>
+      </div>
+      <p class="kpi-value" style="font-size: 1.15rem;">{{ kpi.value }}</p>
+      <p class="kpi-label">{{ kpi.label }}</p>
+    </article>
+  {% endfor %}
+</section>
+
+<section class="grid grid-2 section-gap">
+  <article class="glass-panel">
+    <div class="panel-head">
+      <div>
+        <h3>Operational Performance Trend</h3>
+        <p id="perf-subtitle">Monthly uptime &amp; incident tracking</p>
+      </div>
+      <div class="header-actions">
+        <span class="badge bg-green">Uptime %</span>
+        <span class="badge bg-red">Incidents</span>
+      </div>
+    </div>
+    <div id="chart-strategic-perf" class="chart-box"></div>
+  </article>
+
+  <article class="glass-panel">
+    <div class="panel-head">
+      <div>
+        <h3>Performance Radar</h3>
+        <p>Current vs. target performance</p>
+      </div>
+      <div class="header-actions">
+        <span class="badge bg-blue">Current</span>
+        <span class="badge bg-purple">Target</span>
+      </div>
+    </div>
+    <div id="chart-radar" class="chart-box"></div>
+  </article>
+</section>
+
+<section class="grid grid-3 section-gap">
+  <article class="glass-panel">
+    <div class="panel-head"><h3>Cost Allocation</h3></div>
+    <div id="chart-cost" class="chart-box" style="min-height: 185px;"></div>
+    <div class="stack" style="gap: 0.45rem; margin-top: 0.75rem;">
+      {% for item in data.cost_breakdown %}
+        <div class="progress-meta" style="font-size: 0.76rem;">
+          <span><span class="dot" style="background: {{ item.color }}; margin-right: 0.4rem;"></span>{{ item.name }}</span>
+          <span class="mono">{{ item.value }}%</span>
+        </div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="glass-panel">
+    <div class="panel-head"><h3>Sector Performance</h3></div>
+    <div id="chart-sector" class="chart-box"></div>
+    <div class="chart-legend">
+      <span><i class="dot" style="background: var(--green);"></i> Integrity</span>
+      <span><i class="dot" style="background: var(--blue);"></i> Security</span>
+      <span><i class="dot" style="background: var(--amber);"></i> Efficiency</span>
+    </div>
+  </article>
+
+  <article class="glass-panel">
+    <div class="panel-head"><h3>Regulatory Compliance</h3></div>
+    <div class="stack">
+      {% for item in data.compliance %}
+        <div class="progress-row">
+          <div class="progress-meta">
+            <span>{{ item.area }}</span>
+            <span><strong class="mono">{{ item.score }}%</strong> <span class="badge bg-green">{{ item.status }}</span></span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width: {{ item.score }}%; background: {% if item.score >= 95 %}var(--green){% elif item.score >= 90 %}var(--blue){% else %}var(--amber){% endif %};"></div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="progress-meta" style="margin-top: 1.2rem; padding-top: 0.85rem; border-top: 1px solid var(--navy-600);">
+      <span class="c-muted">Overall Compliance Score</span>
+      <strong class="c-green">{{ data.overall_compliance }}%</strong>
+    </div>
+  </article>
+</section>
+
+<section class="glass-panel section-gap">
+  <div class="panel-head">
+    <h3>Executive Summary</h3>
+    <span class="c-muted" style="font-size: 0.74rem;"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Report Period: Last 30 Days</span>
+  </div>
+  <div class="grid grid-3">
+    <div class="callout callout-green" style="display: block;">
+      <strong class="c-green">Positive Trends</strong>
+      <ul style="margin: 0.5rem 0 0; padding-left: 1.1rem; font-size: 0.76rem; color: var(--text-primary);">
+        {% for line in data.summary.positive_trends %}<li>{{ line }}</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="callout callout-amber" style="display: block;">
+      <strong class="c-amber">Areas of Focus</strong>
+      <ul style="margin: 0.5rem 0 0; padding-left: 1.1rem; font-size: 0.76rem; color: var(--text-primary);">
+        {% for line in data.summary.areas_of_focus %}<li>{{ line }}</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="callout callout-blue" style="display: block;">
+      <strong class="c-blue">Strategic Recommendations</strong>
+      <ul style="margin: 0.5rem 0 0; padding-left: 1.1rem; font-size: 0.76rem; color: var(--text-primary);">
+        {% for line in data.summary.strategic_recommendations %}<li>{{ line }}</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const intelData = {{ data | tojson }};
+  function setViewMode(mode) {
+    document.getElementById("btn-exec").classList.toggle("active", mode === "executive");
+    document.getElementById("btn-tact").classList.toggle("active", mode === "tactical");
+    const sub = document.getElementById("perf-subtitle");
+    if (mode === "executive") {
+      sub.textContent = "Monthly uptime & incident tracking";
+      renderLineChart(
+        "chart-strategic-perf",
+        intelData.performance_data.map((d) => d.month),
+        [{ name: "Uptime %", color: "#10b981", values: intelData.performance_data.map((d) => d.uptime), area: true }],
+        { minY: 98.5, maxY: 100.2 }
+      );
+    } else {
+      sub.textContent = "Monthly incidents & operational cost ($M)";
+      renderBarChart(
+        "chart-strategic-perf",
+        intelData.performance_data.map((d) => d.month),
+        [
+          { name: "Incidents", color: "#ef4444", values: intelData.performance_data.map((d) => d.incidents) },
+          { name: "Cost ($M)", color: "#3b82f6", values: intelData.performance_data.map((d) => d.cost) },
+        ]
+      );
+    }
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    setViewMode("executive");
+    renderRadarChart("chart-radar", intelData.radar_data);
+    renderDonutChart("chart-cost", intelData.cost_breakdown);
+    renderBarChart(
+      "chart-sector",
+      intelData.sector_performance.map((d) => d.sector),
+      [
+        { name: "Integrity", color: "#10b981", values: intelData.sector_performance.map((d) => d.integrity) },
+        { name: "Security", color: "#3b82f6", values: intelData.sector_performance.map((d) => d.security) },
+        { name: "Efficiency", color: "#f59e0b", values: intelData.sector_performance.map((d) => d.efficiency) },
+      ]
+    );
+  });
+</script>
+{% endblock %}

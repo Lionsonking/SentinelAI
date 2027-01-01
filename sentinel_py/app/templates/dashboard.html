@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h2>Command Center</h2>
+    <p>Unified Pipeline Surveillance &amp; Analytics Platform</p>
+  </div>
+  <div class="header-actions">
+    <div class="pill mono">
+      <i class="fa-regular fa-clock c-cyan" aria-hidden="true"></i>
+      <span data-live-clock data-suffix="UTC">--:--:-- UTC</span>
+    </div>
+    <div class="pill">
+      <span class="dot pulse" style="background: var(--green);"></span>
+      <span class="c-green">LIVE</span>
+    </div>
+  </div>
+</header>
+
+<section class="grid grid-4" aria-label="Key Metrics">
+  <article class="glass-panel">
+    <div class="kpi-top">
+      <div class="icon-box bg-green"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></div>
+      <span class="badge bg-green"><i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i> 2.4%</span>
+    </div>
+    <p class="kpi-value">{{ data.kpis.integrity_score }}</p>
+    <p class="kpi-label">Pipeline Integrity Score</p>
+  </article>
+  <article class="glass-panel">
+    <div class="kpi-top">
+      <div class="icon-box bg-red"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></div>
+      <span class="badge bg-red"><i class="fa-solid fa-arrow-trend-down" aria-hidden="true"></i> 12%</span>
+    </div>
+    <p class="kpi-value">{{ data.kpis.active_threats }}</p>
+    <p class="kpi-label">Active Threats</p>
+  </article>
+  <article class="glass-panel">
+    <div class="kpi-top">
+      <div class="icon-box bg-blue"><i class="fa-solid fa-bolt" aria-hidden="true"></i></div>
+      <span class="badge bg-blue"><i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i> 5.1%</span>
+    </div>
+    <p class="kpi-value">{{ data.kpis.avg_lead_time }}</p>
+    <p class="kpi-label">Avg. Predicted Lead Time</p>
+  </article>
+  <article class="glass-panel">
+    <div class="kpi-top">
+      <div class="icon-box bg-amber"><i class="fa-solid fa-droplet" aria-hidden="true"></i></div>
+      <span class="badge bg-amber"><i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i> 1.8%</span>
+    </div>
+    <p class="kpi-value">{{ data.kpis.total_monitored }}</p>
+    <p class="kpi-label">Total Pipeline Monitored</p>
+  </article>
+</section>
+
+<section class="grid grid-main section-gap">
+  <article class="glass-panel">
+    <div class="panel-head">
+      <div>
+        <h3>Pipeline Health Metrics</h3>
+        <p>Real-time pressure, flow &amp; temperature</p>
+      </div>
+      <div class="header-actions">
+        <span class="badge bg-blue">Pressure</span>
+        <span class="badge bg-cyan">Flow</span>
+        <span class="badge bg-amber">Temp</span>
+      </div>
+    </div>
+    <div id="chart-pipeline-health" class="chart-box"></div>
+    <div class="chart-legend">
+      <span><i class="dot" style="background: var(--blue);"></i> Pressure (PSI)</span>
+      <span><i class="dot" style="background: var(--cyan);"></i> Flow (bbl/hr)</span>
+      <span><i class="dot" style="background: var(--amber);"></i> Temp (°F)</span>
+    </div>
+  </article>
+
+  <article class="glass-panel">
+    <div class="panel-head">
+      <h3>Sensor Network Status</h3>
+    </div>
+    <div class="stack">
+      {% for sensor in data.sensor_status %}
+        <div class="progress-row">
+          <div class="progress-meta">
+            <span>{{ sensor.type }}</span>
+            <span class="mono c-muted">{{ sensor.online }}/{{ sensor.count }}</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill"
+                 style="width: {{ sensor.health_percent }}%; background: {% if sensor.health_percent > 95 %}var(--green){% elif sensor.health_percent > 80 %}var(--amber){% else %}var(--red){% endif %};"></div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="progress-meta" style="margin-top: 1.25rem; padding-top: 0.9rem; border-top: 1px solid var(--navy-600);">
+      <span class="c-muted">Total Network Health</span>
+      <strong class="c-green">{{ data.kpis.network_health }}%</strong>
+    </div>
+  </article>
+</section>
+
+<section class="grid grid-main section-gap">
+  <article class="glass-panel">
+    <div class="panel-head">
+      <h3>Recent Alerts &amp; Events</h3>
+      <a href="/surveillance" class="c-blue" style="font-size: 0.78rem;">View All →</a>
+    </div>
+    <div class="stack">
+      {% for alert in data.recent_alerts %}
+        <div class="list-item">
+          <span class="dot" style="margin-top: 0.35rem; background: {% if alert.severity == 'high' %}var(--red){% elif alert.severity == 'medium' %}var(--amber){% else %}var(--blue){% endif %};"></span>
+          <div class="list-item-body">
+            <p class="list-item-title">{{ alert.message }}</p>
+            <p class="list-item-meta">
+              <span><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ alert.time }}</span>
+              <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ alert.location }}</span>
+            </p>
+          </div>
+          <span class="badge {% if alert.type == 'threat' %}bg-red{% elif alert.type == 'maintenance' %}bg-amber{% else %}bg-blue{% endif %}">{{ alert.type }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="glass-panel">
+    <div class="panel-head">
+      <h3>Weekly Threat Activity</h3>
+    </div>
+    <div id="chart-weekly-threats" class="chart-box"></div>
+    <div class="chart-legend">
+      <span><i class="dot" style="background: var(--red);"></i> Detected</span>
+      <span><i class="dot" style="background: var(--green);"></i> Resolved</span>
+    </div>
+  </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const dashboardData = {{ data | tojson }};
+  document.addEventListener("DOMContentLoaded", () => {
+    renderLineChart(
+      "chart-pipeline-health",
+      dashboardData.pipeline_health.map((d) => d.time),
+      [
+        { name: "Pressure", color: "#3b82f6", values: dashboardData.pipeline_health.map((d) => d.pressure), area: true },
+        { name: "Flow", color: "#06b6d4", values: dashboardData.pipeline_health.map((d) => d.flow), area: true },
+      ],
+      { minY: 750, maxY: 1500 }
+    );
+    renderBarChart(
+      "chart-weekly-threats",
+      dashboardData.weekly_threats.map((d) => d.day),
+      [
+        { name: "Detected", color: "#ef4444", values: dashboardData.weekly_threats.map((d) => d.detected) },
+        { name: "Resolved", color: "#10b981", values: dashboardData.weekly_threats.map((d) => d.resolved) },
+      ]
+    );
+  });
+</script>
+{% endblock %}
