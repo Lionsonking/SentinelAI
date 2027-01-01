@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h2><i class="fa-solid fa-plane c-cyan" aria-hidden="true"></i> Drone Data Ingestion Engine</h2>
+    <p>Real-time video streaming, image inspection (Pillow), and telemetry integration</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn btn-cyan" onclick="document.getElementById('add-drone-dialog').showModal()">
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> Add Drone
+    </button>
+    <button type="button" class="btn btn-blue" onclick="document.getElementById('connect-stream-dialog').showModal()">
+      <i class="fa-solid fa-video" aria-hidden="true"></i> Connect Stream
+    </button>
+  </div>
+</header>
+
+<section class="grid grid-5">
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-cyan"><i class="fa-solid fa-plane" aria-hidden="true"></i></div></div><p class="kpi-value">{{ data.stats.active_drones }}</p><p class="kpi-label">Active Drones</p></article>
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-blue"><i class="fa-solid fa-video" aria-hidden="true"></i></div></div><p class="kpi-value">{{ data.stats.live_streams }}</p><p class="kpi-label">Live Streams</p></article>
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-green"><i class="fa-regular fa-image" aria-hidden="true"></i></div></div><p class="kpi-value">{{ "{:,}".format(data.stats.images_processed) }}</p><p class="kpi-label">Images Processed</p></article>
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-purple"><i class="fa-solid fa-database" aria-hidden="true"></i></div></div><p class="kpi-value">{{ data.stats.data_ingested }}</p><p class="kpi-label">Data Ingested</p></article>
+  <article class="glass-panel"><div class="kpi-top"><div class="icon-box bg-amber"><i class="fa-solid fa-wave-square" aria-hidden="true"></i></div></div><p class="kpi-value">{{ data.stats.avg_latency }}</p><p class="kpi-label">Avg Latency</p></article>
+</section>
+
+<section class="section-gap">
+  <div class="panel-head"><h3><i class="fa-solid fa-video c-blue" aria-hidden="true"></i> Live Video Feeds</h3></div>
+  <div class="grid grid-2">
+    {% for stream in data.streams %}
+      <article class="glass-panel" style="padding: 0; overflow: hidden;">
+        <div class="progress-meta" style="padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--navy-600); align-items: center;">
+          <span>
+            <span class="dot {% if stream.status == 'connected' %}pulse{% endif %}" style="background: {% if stream.status == 'connected' %}var(--green){% else %}var(--text-dim){% endif %}; margin-right: 0.35rem;"></span>
+            <strong style="color: var(--text-white);">{{ stream.name }}</strong>
+            <span class="mono c-muted" style="font-size: 0.68rem; margin-left: 0.35rem;">{{ stream.status | upper }}</span>
+          </span>
+          <div class="header-actions">
+            {% if stream.status == 'connected' %}
+              <button type="button" class="btn btn-red btn-sm" onclick="disconnectStream('{{ stream.id }}')">Disconnect</button>
+            {% else %}
+              <button type="button" class="btn btn-blue btn-sm" onclick="reconnectStream('{{ stream.id }}')">Reconnect</button>
+            {% endif %}
+          </div>
+        </div>
+        <div class="video-stage">
+          {% if stream.status == 'connected' %}
+            <svg viewBox="0 0 800 450" style="position: absolute; inset: 0; width: 100%; height: 100%;">
+              <path d="M 100 250 Q 300 200 500 280 T 700 240" fill="none" stroke="#3b82f6" stroke-width="4" opacity="0.65" />
+              <path d="M 100 250 Q 300 200 500 280 T 700 240" fill="none" stroke="#06b6d4" stroke-width="2" stroke-dasharray="8 4" opacity="0.85" />
+            </svg>
+            <div class="hud-crosshair"></div>
+            <div class="hud-tl mono">
+              <div>ALT: {{ "%.1f"|format(stream.telemetry.altitude) }}m</div>
+              <div>SPD: {{ "%.1f"|format(stream.telemetry.speed) }}m/s</div>
+              <div>HDG: {{ "%.0f"|format(stream.telemetry.heading) }}°</div>
+            </div>
+            <div class="hud-tr mono">
+              <div>LAT: {{ "%.5f"|format(stream.telemetry.latitude) }}</div>
+              <div>LON: {{ "%.5f"|format(stream.telemetry.longitude) }}</div>
+              <div class="c-green">REC ● <span data-live-clock>--:--:--</span></div>
+            </div>
+            <div class="hud-bl mono {% if stream.telemetry.battery < 20 %}c-red{% else %}c-green{% endif %}">Battery: {{ "%.0f"|format(stream.telemetry.battery) }}%</div>
+            <div class="hud-br mono {% if stream.telemetry.signal < 50 %}c-amber{% else %}c-green{% endif %}">Signal: {{ "%.0f"|format(stream.telemetry.signal) }}%</div>
+          {% else %}
+            <div style="display: grid; place-items: center; height: 100%; color: var(--text-muted); font-size: 0.85rem;">
+              <div style="text-align: center;">
+                <i class="fa-solid fa-wifi" style="font-size: 1.8rem; opacity: 0.35;" aria-hidden="true"></i>
+                <p>Stream disconnected</p>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+        <div class="progress-meta c-muted" style="padding: 0.55rem 0.9rem; font-size: 0.7rem; border-top: 1px solid var(--navy-600);">
+          <span class="mono">{{ stream.video_url }}</span>
+          <span>H.264 • 1080p • 30fps</span>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="grid grid-main-rev section-gap">
+  <article class="glass-panel">
+    <div class="panel-head"><h3><i class="fa-solid fa-plane c-cyan" aria-hidden="true"></i> Drone Fleet</h3></div>
+    <div class="stack">
+      {% for drone in data.drones %}
+        <button type="button"
+                class="list-item drone-btn {% if loop.first %}selected{% endif %}"
+                data-drone-id="{{ drone.id }}"
+                onclick="selectDrone('{{ drone.id }}', '{{ drone.name }}')"
+                style="width: 100%; text-align: left; cursor: pointer; font: inherit;">
+          <div class="list-item-body">
+            <div class="progress-meta">
+              <strong style="color: var(--text-white);">{{ drone.name }}</strong>
+              <span class="badge {% if drone.status == 'active' %}bg-green{% elif drone.status == 'idle' %}bg-blue{% elif drone.status == 'maintenance' %}bg-amber{% else %}bg-gray{% endif %}">{{ drone.status | upper }}</span>
+            </div>
+            <p class="list-item-meta"><span>{{ drone.model }}</span><span>Battery {{ "%.0f"|format(drone.battery) }}%</span><span>Signal {{ "%.0f"|format(drone.signal) }}%</span></p>
+            <p class="c-muted" style="margin: 0.25rem 0 0; font-size: 0.7rem;">{{ drone.mission }}</p>
+          </div>
+        </button>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="glass-panel">
+    <div class="panel-head">
+      <h3><i class="fa-solid fa-wave-square c-cyan" aria-hidden="true"></i> Real-Time Telemetry — <span id="tel-drone-name">{{ data.drones[0].name if data.drones else '' }}</span></h3>
+      <div class="header-actions">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="tickTelemetry()"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Simulate Tick</button>
+        <span class="badge bg-green"><span class="dot pulse" style="background: var(--green);"></span> LIVE</span>
+      </div>
+    </div>
+    <div class="grid grid-3" style="margin-bottom: 1rem;">
+      <div class="list-item"><div class="list-item-body"><p class="c-muted" style="margin:0;font-size:0.68rem;">Altitude</p><strong id="tel-alt" class="mono">--</strong></div></div>
+      <div class="list-item"><div class="list-item-body"><p class="c-muted" style="margin:0;font-size:0.68rem;">Speed</p><strong id="tel-spd" class="mono">--</strong></div></div>
+      <div class="list-item"><div class="list-item-body"><p class="c-muted" style="margin:0;font-size:0.68rem;">Battery</p><strong id="tel-bat" class="mono">--</strong></div></div>
+      <div class="list-item"><div class="list-item-body"><p class="c-muted" style="margin:0;font-size:0.68rem;">Signal</p><strong id="tel-sig" class="mono">--</strong></div></div>
+      <div class="list-item"><div class="list-item-body"><p class="c-muted" style="margin:0;font-size:0.68rem;">Temperature</p><strong id="tel-tmp" class="mono">--</strong></div></div>
+      <div class="list-item"><div class="list-item-body"><p class="c-muted" style="margin:0;font-size:0.68rem;">Vibration</p><strong id="tel-vib" class="mono">--</strong></div></div>
+    </div>
+    <div id="chart-drone-telemetry" class="chart-box" style="min-height: 175px;"></div>
+    <div id="tel-alerts" class="stack" style="margin-top: 0.75rem;"></div>
+  </article>
+</section>
+
+<section class="glass-panel section-gap">
+  <div class="panel-head"><h3><i class="fa-regular fa-image c-green" aria-hidden="true"></i> Image &amp; Telemetry Data Upload</h3></div>
+  <div id="img-dropzone" class="dropzone" role="button" tabindex="0" aria-label="Upload drone image or CSV">
+    <i class="fa-regular fa-image c-green" style="font-size: 1.8rem;" aria-hidden="true"></i>
+    <p style="margin: 0.55rem 0 0.2rem; color: var(--text-white);">Upload drone-captured JPG, PNG, TIFF, or CSV telemetry manifest</p>
+    <p class="c-muted" style="margin: 0; font-size: 0.74rem;">Validated &amp; inspected with Pillow (max 50MB)</p>
+    <input id="img-file-input" type="file" accept=".jpg,.jpeg,.png,.tiff,.tif,.csv" hidden />
+  </div>
+  {% if data.images %}
+    <div tabindex="0" role="region" aria-label="Uploaded Drone Files" class="table-wrapper" style="margin-top: 1rem;">
+      <table class="data-table">
+        <thead><tr><th scope="col">File</th><th scope="col">Format</th><th scope="col">Dimensions / Rows</th><th scope="col">Size</th></tr></thead>
+        <tbody>
+          {% for img in data.images %}
+            <tr>
+              <td>{{ img.filename }}</td>
+              <td><span class="badge bg-cyan">{{ img.image_format }}</span></td>
+              <td class="mono">{% if img.width %}{{ img.width }}×{{ img.height }}{% else %}{{ img.row_count }} rows{% endif %}</td>
+              <td class="mono c-muted">{{ "%.1f"|format(img.size_bytes / 1024) }} KB</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</section>
+
+<!-- Add Drone Dialog -->
+<dialog id="add-drone-dialog" closedby="any" aria-labelledby="add-drone-title">
+  <div class="dialog-head">
+    <h1 id="add-drone-title">Add New Drone</h1>
+    <button type="button" class="btn btn-ghost btn-sm" aria-label="Close dialog" onclick="this.closest('dialog').close()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+  </div>
+  <form class="stack" onsubmit="addDrone(event)">
+    <div class="field"><label for="d-name">Drone Name</label><input id="d-name" name="name" required autofocus placeholder="e.g., Echo-5" /></div>
+    <div class="field">
+      <label for="d-model">Model</label>
+      <select id="d-model" name="model" required>
+        <option value="DJI Matrice 300 RTK">DJI Matrice 300 RTK</option>
+        <option value="DJI Mavic 3 Enterprise">DJI Mavic 3 Enterprise</option>
+        <option value="Skydio X2D">Skydio X2D</option>
+        <option value="Autel EVO II Pro">Autel EVO II Pro</option>
+        <option value="Custom">Custom</option>
+      </select>
+    </div>
+    <div class="field"><label for="d-mission">Mission</label><input id="d-mission" name="mission" value="Standby" /></div>
+    <div class="field"><label for="d-stream">Video Stream URL</label><input id="d-stream" name="stream_url" placeholder="rtmp://..." /></div>
+    <div class="dialog-actions">
+      <button type="submit" class="btn btn-cyan" style="flex: 1;">Add Drone</button>
+      <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Connect Stream Dialog -->
+<dialog id="connect-stream-dialog" closedby="any" aria-labelledby="conn-stream-title">
+  <div class="dialog-head">
+    <h1 id="conn-stream-title">Connect Video Stream</h1>
+    <button type="button" class="btn btn-ghost btn-sm" aria-label="Close dialog" onclick="this.closest('dialog').close()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+  </div>
+  <form class="stack" onsubmit="connectStream(event)">
+    <div class="field">
+      <label for="s-drone">Select Drone</label>
+      <select id="s-drone" name="drone_id" required>
+        {% for drone in data.drones %}
+          <option value="{{ drone.id }}">{{ drone.name }} — {{ drone.model }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field"><label for="s-url">Stream URL</label><input id="s-url" name="video_url" required placeholder="rtmp://drone-feed/live" /></div>
+    <div class="dialog-actions">
+      <button type="submit" class="btn btn-blue" style="flex: 1;">Connect Stream</button>
+      <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Cancel</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let activeDroneId = "{{ data.drones[0].id if data.drones else '' }}";
+
+  function applyTelemetry(res) {
+    if (!res.current) return;
+    document.getElementById("tel-alt").textContent = `${res.current.altitude.toFixed(1)} m`;
+    document.getElementById("tel-spd").textContent = `${res.current.speed.toFixed(1)} m/s`;
+    document.getElementById("tel-bat").textContent = `${res.current.battery.toFixed(0)}%`;
+    document.getElementById("tel-sig").textContent = `${res.current.signal.toFixed(0)}%`;
+    document.getElementById("tel-tmp").textContent = `${res.current.temperature.toFixed(1)} °C`;
+    document.getElementById("tel-vib").textContent = `${res.current.vibration.toFixed(2)} mm/s`;
+
+    const alertsBox = document.getElementById("tel-alerts");
+    alertsBox.innerHTML = "";
+    (res.alerts || []).forEach((a) => {
+      const div = document.createElement("div");
+      div.className = `callout ${a.severity === "critical" ? "callout-red" : "callout-amber"}`;
+      div.textContent = a.message;
+      alertsBox.appendChild(div);
+    });
+
+    const hist = res.history || [];
+    if (hist.length) {
+      renderLineChart(
+        "chart-drone-telemetry",
+        hist.map((h) => h.timestamp.slice(11, 19)),
+        [
+          { name: "Altitude", color: "#3b82f6", values: hist.map((h) => h.altitude), area: true },
+          { name: "Speed", color: "#06b6d4", values: hist.map((h) => h.speed) },
+        ],
+        { height: 185 }
+      );
+    }
+  }
+
+  async function selectDrone(id, name) {
+    activeDroneId = id;
+    document.getElementById("tel-drone-name").textContent = name;
+    document.querySelectorAll(".drone-btn").forEach((b) => b.classList.toggle("selected", b.dataset.droneId === id));
+    try {
+      const res = await apiJson(`/api/drones/${encodeURIComponent(id)}/telemetry`);
+      applyTelemetry(res);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function tickTelemetry() {
+    if (!activeDroneId) return;
+    try {
+      const res = await apiJson(`/api/drones/${encodeURIComponent(activeDroneId)}/telemetry/tick`, { method: "POST" });
+      applyTelemetry(res);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function addDrone(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      await apiJson("/api/drones", {
+        method: "POST",
+        body: JSON.stringify({
+          name: fd.get("name"),
+          model: fd.get("model"),
+          mission: fd.get("mission") || "Standby",
+          stream_url: fd.get("stream_url") || null,
+        }),
+      });
+      location.reload();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function connectStream(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      await apiJson("/api/drones/streams", {
+        method: "POST",
+        body: JSON.stringify({ drone_id: fd.get("drone_id"), video_url: fd.get("video_url") }),
+      });
+      location.reload();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function disconnectStream(id) {
+    try {
+      await apiJson(`/api/drones/streams/${encodeURIComponent(id)}/disconnect`, { method: "POST" });
+      location.reload();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function reconnectStream(id) {
+    try {
+      await apiJson(`/api/drones/streams/${encodeURIComponent(id)}/reconnect`, { method: "POST" });
+      location.reload();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function uploadImage(file) {
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const res = await apiJson("/api/drones/images/upload", { method: "POST", body: fd });
+      showToast(`Uploaded ${res.filename} (${res.image_format})`);
+      setTimeout(() => location.reload(), 650);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    if (activeDroneId) {
+      selectDrone(activeDroneId, document.getElementById("tel-drone-name").textContent);
+    }
+    const dz = document.getElementById("img-dropzone");
+    const fi = document.getElementById("img-file-input");
+    dz.addEventListener("click", () => fi.click());
+    dz.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fi.click(); } });
+    fi.addEventListener("change", (e) => { if (e.target.files[0]) uploadImage(e.target.files[0]); });
+  });
+</script>
+{% endblock %}
